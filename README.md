@@ -3,6 +3,7 @@
 Local, offline computer-activity inspection through a stdio MCP server.
 Python 3.11+ · macOS / Windows / Linux · version 0.1.0 · [MIT](LICENSE)
 
+
 ![MCP Architecture](docs/architecture.svg)
 
 <details>
@@ -508,4 +509,220 @@ neutral and never raises severity. Trusted publishers are context only.
 
 Knowledge uses an entries list. Required fields: id, names, platforms,
 description (plain-language purpose), publisher (nullable exact signer text),
-category, usually_safe_to_ignore (boolean or depends), confidence, sour
+category, usually_safe_to_ignore (boolean or depends), confidence, source_note
+and last_reviewed (ISO date). Optional expected_locations contain whole-path
+patterns. Categories are os_core, driver, updater, browser, cloud_sync, security,
+developer_tool and other. A name can have different entries per platform; same-
+platform ambiguity, missing/unknown fields, invalid dates/categories and empty
+descriptions are rejected. Restricted security wording requires a security-tool
+entry; descriptions cannot give a safe verdict. Conflicts with observed metadata
+withhold descriptions; below-high confidence is explicitly stated in output.
+
+Paths/names ignore case on macOS/Windows and preserve it on Linux. Windows path
+separators normalize; domains normalize case/IDNA and suffixes respect label
+boundaries. Rule regexes use a restricted, precompiled subset: no groups,
+alternation, backreferences, lookarounds or brace repetition, and at most one
+quantified atom. Matching length limits apply. Use redacted home paths in
+patterns. **Adding configuration cannot establish file identity.** Validate
+custom files locally before use:
+
+```sh
+.venv/bin/python -c "from dialtone_watcher.rules import load_rules; from dialtone_watcher.knowledge import load_knowledge; print(len(load_rules('data/rules.yaml').rules), len(load_knowledge('data/knowledge.yaml').entries))"
+```
+
+On Windows use `.\.venv\Scripts\python.exe` for that interpreter; the Python
+expression is identical and platform-independent. Full matcher behavior and
+validation examples are covered by the unit tests.
+
+<details>
+<summary>Starter rule provenance — every entry needs human review</summary>
+
+| Rule ID | Source and justification | Review status |
+| --- | --- | --- |
+| mozilla.firefox.telemetry | Mozilla explicitly lists incoming.telemetry.mozilla.org under [Telemetry](https://support.mozilla.org/en-US/kb/domains-allow-firefox). Applies to all three Firefox desktop platforms; consent remains unknown. | needs human review |
+| core.macos.launchd | Apple's [launchd manual source](https://github.com/apple-oss-distributions/launchd/blob/main/man/launchd.8) identifies the daemon manager; local read-only codesign inspection verified the /sbin/launchd path. | needs human review |
+| core.macos.kernel-task | Apple identifies [kernel_task as a system process](https://support.apple.com/en-us/102172). The blank executable is a limited kernel-context representation. | needs human review |
+| core.linux.systemd-usr | The upstream [systemd manual](https://www.freedesktop.org/software/systemd/man/251/init.html) names /usr/lib/systemd/systemd. | needs human review |
+| core.linux.systemd-lib | Debian bookworm's [systemd file list](https://packages.debian.org/bookworm/amd64/systemd/filelist) documents /lib/systemd/systemd. | needs human review |
+| core.linux.init | The upstream [systemd manual](https://www.freedesktop.org/software/systemd/man/251/init.html) describes /sbin/init as the boot entry point. | needs human review |
+| core.windows.system | Microsoft includes System among its [critical system services](https://learn.microsoft.com/en-us/windows/win32/rstmgr/critical-system-services). Blank executable metadata does not verify identity. | needs human review |
+| core.windows.svchost-system32 | Microsoft's [service-host discussion](https://azure.microsoft.com/en-us/blog/ways-to-use-azure-security-center-log-analytics-for-threat-hunting/) identifies system32 and SysWOW64 locations. The rule covers standard Windows installation directories. | needs human review |
+| core.windows.svchost-wow64 | The same [Microsoft source](https://azure.microsoft.com/en-us/blog/ways-to-use-azure-security-center-log-analytics-for-threat-hunting/) documents the SysWOW64 variant. | needs human review |
+| core.windows.csrss | Microsoft's [protocol exclusion example](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wsrm/7f4ee0ea-be67-4cca-a44c-ad6bfc7da803) supplies the system32/csrss.exe path. | needs human review |
+| core.windows.explorer | Microsoft's [Sysinternals reference sample](https://download.microsoft.com/download/a/f/a/afab0aee-5bcb-445d-9e1a-a45214fa4e5f/9780735656727_samplechapters.pdf) uses c:/windows/explorer.exe. This is a standard-layout policy. | needs human review |
+| publisher.microsoft-windows | The same [Sysinternals sample](https://download.microsoft.com/download/a/f/a/afab0aee-5bcb-445d-9e1a-a45214fa4e5f/9780735656727_samplechapters.pdf) documents the Microsoft Windows signer CN; used only as context. | needs human review |
+| publisher.systemd-package | Debian's [systemd package description](https://packages.debian.org/stable/systemd) identifies the system/service manager package; used only as provenance context. | needs human review |
+
+| wsb.alpha.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `alpha.telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.ca.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `ca.telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.df.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `df.telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.oca.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `oca.telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.oca.telemetry.microsoft.us | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `oca.telemetry.microsoft.us` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.reports.wes.df.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `reports.wes.df.telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.services.wes.df.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `services.wes.df.telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.sqm.df.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `sqm.df.telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.sqm.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `sqm.telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.sqm.telemetry.microsoft.com.nsatc.net | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `sqm.telemetry.microsoft.com.nsatc.net` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.telecommand.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `telecommand.telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.telemetry.appex.bing.net | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `telemetry.appex.bing.net` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.telemetry.remoteapp.windowsazure.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `telemetry.remoteapp.windowsazure.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.telemetry.urs.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `telemetry.urs.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.umwatsonc.telemetry.microsoft.us | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `umwatsonc.telemetry.microsoft.us` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.watson.ppe.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `watson.ppe.telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.watson.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `watson.telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.wes.df.telemetry.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `wes.df.telemetry.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.kmwatson.events.data.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `kmwatson.events.data.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.kmwatsonc.events.data.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `kmwatsonc.events.data.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.nw-umwatson.events.data.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `nw-umwatson.events.data.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.umwatson.events.data.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `umwatson.events.data.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.umwatsonc.events.data.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `umwatsonc.events.data.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.v10.vortex-win.data.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `v10.vortex-win.data.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.v20.vortex-win.data.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `v20.vortex-win.data.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.vortex.data.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `vortex.data.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.browser.pipe.aria.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `browser.pipe.aria.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| wsb.mobile.pipe.aria.microsoft.com | Community [Hosts spy rules](https://github.com/crazy-max/WindowsSpyBlocker/blob/87266541e57a5f4332d8fd939f2a03675566e17c/data/hosts/spy.txt), exact `mobile.pipe.aria.microsoft.com` row; MIT; low confidence, info; Windows only. | needs human review |
+| vscode.crash-reporting | Vendor [Network Connections in Visual Studio Code](https://github.com/microsoft/vscode-docs/blob/da213552439825628e0ab958dbde1e413dbc36bf/docs/setup/network.md), Common hostnames / `rink.hockeyapp.net` crash-reporting row; CC BY 3.0 US; medium confidence, info; process-scoped. | needs human review |
+
+</details>
+
+<details>
+<summary>Knowledge provenance — every entry needs human review</summary>
+
+| Entry ID | Source type and provenance |
+| --- | --- |
+| macos.launchd | OS documentation: https://support.apple.com/guide/terminal/apdc6c1077b-5d5d-4d35-9c19-60f2397b2369/mac; executable /sbin/launchd verified locally. |
+| macos.kernel-task | OS documentation: https://support.apple.com/en-us/102172 |
+| macos.finder | OS documentation: https://support.apple.com/guide/mac-help/mchlp2605/mac; standard executable location verified locally. |
+| macos.dock | OS documentation: https://support.apple.com/guide/mac-help/mh35859/mac; standard executable location verified locally. |
+| macos.mds | OS installed manual: Apple-supplied mds(8), /usr/share/man/man8/mds.8; metadata-server DESCRIPTION; executable location verified locally. |
+| macos.mdworker | OS installed manual: Apple-supplied mdworker(8), /usr/share/man/man8/mdworker.8, DESCRIPTION. |
+| windows.csrss | OS documentation: https://www-stg.microsoftpressstore.com/articles/article.aspx?p=2201310; Windows Internals, Boot Process table and initialization discussion. |
+| windows.services | OS documentation: https://www-stg.microsoftpressstore.com/articles/article.aspx?p=2201310; Windows Internals, Boot Process table and initialization discussion. |
+| windows.wininit | OS documentation: https://www-stg.microsoftpressstore.com/articles/article.aspx?p=2201310; Windows Internals, Boot Process table and initialization discussion. |
+| windows.winlogon | OS documentation: https://www-stg.microsoftpressstore.com/articles/article.aspx?p=2201310; Windows Internals, Boot Process table and initialization discussion. |
+| windows.lsass | OS documentation: https://www-stg.microsoftpressstore.com/articles/article.aspx?p=2201310; Windows Internals, Boot Process table and initialization discussion. |
+| windows.smss | OS documentation: https://www-stg.microsoftpressstore.com/articles/article.aspx?p=2201310; Windows Internals, Boot Process table and initialization discussion. |
+| windows.svchost | OS documentation: https://learn.microsoft.com/en-us/windows/win32/services/service-programs; locations: https://azure.microsoft.com/en-us/blog/ways-to-use-azure-security-center-log-analytics-for-threat-hunting/ |
+| windows.system | OS documentation: https://learn.microsoft.com/en-us/windows/win32/rstmgr/critical-system-services; System is listed as a critical system process. |
+| windows.explorer | OS documentation: Microsoft Sysinternals reference sample, explorer.exe path and Microsoft Windows signer: https://download.microsoft.com/download/a/f/a/afab0aee-5bcb-445d-9e1a-a45214fa4e5f/9780735656727_samplechapters.pdf |
+| windows.defender | OS documentation: https://learn.microsoft.com/en-us/defender-endpoint/microsoft-defender-antivirus-windows; processes and services table. |
+| windows.onedrive | OS documentation: https://learn.microsoft.com/en-us/sharepoint/sync-client-update-process; https://learn.microsoft.com/en-us/sharepoint/sync-process |
+| linux.systemd | OS documentation: https://www.freedesktop.org/software/systemd/man/latest/systemd.html |
+| linux.init | OS documentation: https://www.freedesktop.org/software/systemd/man/latest/systemd.html; documents the init entry point for systemd; this name is also used by other init implementations. |
+| linux.systemd-journald | OS documentation: https://www.freedesktop.org/software/systemd/man/latest/systemd-journald.service.html |
+| linux.systemd-logind | OS documentation: https://www.freedesktop.org/software/systemd/man/latest/systemd-logind.service.html |
+| linux.systemd-udevd | OS documentation: https://www.freedesktop.org/software/systemd/man/latest/systemd-udevd.service.html |
+| linux.systemd-resolved | OS documentation: https://www.freedesktop.org/software/systemd/man/latest/systemd-resolved.service.html |
+| linux.systemd-timesyncd | OS documentation: https://www.freedesktop.org/software/systemd/man/latest/systemd-timesyncd.service.html |
+| linux.dbus | OS documentation: https://dbus.freedesktop.org/doc/dbus-daemon.1.html |
+| linux.sshd | Upstream manual: https://man.openbsd.org/sshd |
+| linux.networkmanager | OS documentation: https://networkmanager.dev/docs/api/latest/NetworkManager.html |
+| linux.dockerd | Vendor documentation: https://docs.docker.com/reference/cli/dockerd/ |
+| linux.containerd | Upstream documentation: https://containerd.io/ |
+| common.python | Upstream documentation: https://docs.python.org/3/using/cmdline.html |
+| common.node | Upstream documentation: https://nodejs.org/en/about |
+| common.git | Upstream documentation: https://git-scm.com/docs/git |
+| common.vscode | Upstream documentation: https://code.visualstudio.com/docs/configure/command-line |
+| common.firefox | Upstream documentation: https://firefox-source-docs.mozilla.org/browser/index.html |
+| common.chrome | Upstream documentation: https://www.chromium.org/developers/design-documents/multi-process-architecture/ |
+| common.java | Upstream documentation: https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html |
+| common.go | Upstream documentation: https://go.dev/cmd/go/ |
+| common.rustc | Upstream documentation: https://doc.rust-lang.org/rustc/what-is-rustc.html |
+| common.cargo | Upstream documentation: https://doc.rust-lang.org/cargo/ |
+| common.cmake | Upstream documentation: https://cmake.org/cmake/help/latest/manual/cmake.1.html |
+| windows.onedrive-setup | Vendor documentation: https://learn.microsoft.com/en-us/sharepoint/sync-client-update-process; documents OneDriveSetup.exe for deploying updates. |
+
+</details>
+
+## 9. Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Server not appearing | Use an absolute executable path from the correct venv/pipx installation, valid JSON and the correct Edit Config file. Fully restart the client. Read its local stderr logs; do not share them unredacted. |
+| Stdio/protocol errors | stdout is protocol-only. Do not wrap the server with shell banners, print debugging or a command that expects interactive input. Application logs go to stderr. Both console and module launches are exercised through a real SDK client. |
+| Empty network results | Inspect visibility notes and assessment gaps. Per-process access often requires broader privileges; no rows does not imply no activity. Missing locally known domains also limit domain rules; no DNS is attempted. |
+| Slow first snapshot | Hashing, signature/package queries and startup enumeration can take seconds. Executable caching/budgets reduce repeated work. Collection has a 60-second deadline; no late result is saved, but a timed-out worker may still be finishing. Retry after it finishes. |
+| Unknown trust / no description | Offline signature constraints, missing tools and small datasets are normal limits. No information available is deliberate; consult the vendor or file signature/package provenance. |
+
+## 10. Development and verification
+
+From a Git checkout, macOS/Linux:
+
+```sh
+.venv/bin/python -m pip install -e ".[test]"
+.venv/bin/python -m pytest -q
+.venv/bin/python scripts/document_schema.py --check
+.venv/bin/python scripts/check_release.py --output-dir dist
+```
+
+Windows PowerShell uses `.\.venv\Scripts\python.exe` in place of
+`.venv/bin/python`; the test/generator/build-check arguments are identical.
+Regenerate the field tables after a schema change, then review the diff:
+
+```sh
+.venv/bin/python scripts/document_schema.py
+```
+
+The release check needs Git and intentionally tracked/staged source files. It
+uses the existing setuptools build backend, creates an sdist and wheel, rebuilds
+the wheel from that sdist, installs into a **clean venv**, and runs both stdio
+entry points outside the checkout. It verifies imports come from that venv,
+both bundled YAML files, the license, eight tools, two resources and synthetic
+explain/findings calls. It does not collect a real snapshot, publish packages,
+tag a release or delete databases. It retains temporary workspaces/synthetic
+databases and writes only the two verified artifacts to dist. Select a new
+--output-dir if distributions already exist there. New release files must be
+tracked/staged first; private/untracked files are excluded from the build copy.
+Dependency provisioning may use the network. CI calls this same check on all
+three OSes and both Python versions; see the verification record for status.
+
+CI has a full pytest matrix on ubuntu-latest, macos-latest and windows-latest,
+Python 3.11/3.12, plus the wheel-install matrix above. A separate Ubuntu job
+runs Linux integration in Debian/dpkg, Fedora/rpm and Arch/pacman containers
+with runtime networking disabled. **All three distro families passed the
+milestone 7 CI run**, including Fedora and Arch; they were not run locally on
+this Mac. Container checks have few processes and no full desktop/systemd
+session and do not demonstrate full-desktop coverage. Earlier milestone failures
+are not current support evidence. The new release-check status appears below.
+
+Contribute small, reviewable changes and fixture-based tests; preserve offline
+operation, untrusted-data labels, redaction and protocol-only stdout. Update
+schema documentation and tool tables with API changes. Add no unsupported rule
+or knowledge claims. See [SECURITY.md](SECURITY.md) for sensitive reports,
+[CHANGELOG.md](CHANGELOG.md) for 0.1.0 scope and [LICENSE](LICENSE) for MIT terms.
+Runtime logic, tools, rules and knowledge entries are unchanged in this milestone.
+
+### Command and platform verification record
+
+<!-- verification:start -->
+
+Checked on **2026-10-27**, using Python 3.13 on this Mac, in temporary candidate
+checkouts/venvs. Source and original-wheel installs used separate fresh venvs;
+pipx used a separate temporary pipx installation/home. The source clone was
+updated with the candidate working files before testing. Personal client
+configuration and user databases were not changed.
+
+| Command or example | Observed result |
+| --- | --- |
+| Git clone and source-directory selection | Passed; public repository cloned in a temporary directory. |
+| python3 venv creation; pip install .; print interpreter path | Passed on Mac; non-editable source installation. |
+| pip install local 0.1.0 wheel | Passed in a separate clean venv; installed imports/resources checked outside the checkout. |
+| pipx install local wheel; pipx environment --value PIPX_BIN_DIR | Passed on Mac; installed console/module, bundled data and MCP calls passed. |
+| pip install -e .[test]; pytest -q | **335 passed, 2 platform skips**, fresh candidate checkout; no plugin flags. |
+| document_schema.py and --check; explicit rules/knowledge validation expression | Passed; schema and both datasets validate. |
+| check_release.py --output-dir dist | Passed: wheel + sdist, sdist rebuild, clean install, two entry points, two YAML files, eight tools and two resources. An initial helper argument-state error was fixed before the successful rerun. |
+| Claude Desktop JSON templates | Parsed and checked against the real module entry point; substituted actual installed paths launched through the SDK. Native Desktop GUI loading was **not verified** on any OS. |
+| claude mcp add / claude mcp get | Both exit 0 in an isolated project/config directory. Get reports **Pending approval**; Claude Code tool execution remains **unverified** until the user approves. |
+| Windows PowerShell / Linux shell snippets | Not executed natively on this Mac. CI verifies Python packaging/entry points on these OSes; it does not prove their native Desktop GUI setup or PowerShell copy/paste flow. |
+| Linux Desktop config file location | **Unverified for the official beta**; use the app's Edit Config. Community convention is labeled in section 3. |
+| sudo, Administrator, Full Disk Access, database deletion | Manual guidance only; deliberately **not performed**. No destructive cleanup command is offered or tested. |
+
+The [milestone 7 CI run](https://github.com/Abhisheksinha1506/MCP/actions/runs/40457357159)
+proved the prior pytest matrix and Debian/Fedora/Arch checks. The [milestone 8 candidate CI run](https://github.com/Abhisheksinha1506/MCP/actions/runs/40463478102)
+passed all **13 jobs**: six pytest jobs, six wheel/sdist clean-install jobs
+(macOS, Windows and Ubuntu on Python 3.11/3.12), and the Debian/Fedora/Arch
+container integration job. The final commit has the same code and tests; this
+verification link was recorded after the candidate completed. No PyPI publication or release tag was created.
+
+<!-- verification:end -->
