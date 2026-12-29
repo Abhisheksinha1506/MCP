@@ -3,6 +3,9 @@
 Local, offline computer-activity inspection through a stdio MCP server.
 Python 3.11+ · macOS / Windows / Linux · version 0.1.0 · [MIT](LICENSE)
 
+
+![MCP Architecture](docs/architecture.svg)
+
 ## 1. What it is and is not
 
 Dialtone Watcher helps answer “What is my computer doing that I did not ask
