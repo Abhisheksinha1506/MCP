@@ -4,7 +4,7 @@ Local, offline computer-activity inspection through a stdio MCP server.
 Python 3.11+ · macOS / Windows / Linux · version 0.1.0 · [MIT](LICENSE)
 
 
-![MCP Architecture](docs/architecture.svg)
+![dialtone-watcher Architecture](docs/architecture.svg)
 
 <details>
 <summary>Technical Architecture &amp; Audit Flowchart (Mermaid)</summary>
@@ -54,7 +54,7 @@ Python version. Runtime dependencies are the official `mcp>=1.30,<2` SDK
 macOS or Linux, in a terminal with Git and Python 3.11+:
 
 ```sh
-git clone https://github.com/Abhisheksinha1506/MCP.git dialtone-watcher
+git clone https://github.com/Abhisheksinha1506/dialtone-watcher.git dialtone-watcher
 cd dialtone-watcher
 python3 -m venv .venv
 .venv/bin/python -m pip install .
@@ -64,7 +64,7 @@ python3 -m venv .venv
 Windows PowerShell, with Git and Python 3.11+ on PATH:
 
 ```powershell
-git clone https://github.com/Abhisheksinha1506/MCP.git dialtone-watcher
+git clone https://github.com/Abhisheksinha1506/dialtone-watcher.git dialtone-watcher
 Set-Location dialtone-watcher
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -718,8 +718,8 @@ configuration and user databases were not changed.
 | Linux Desktop config file location | **Unverified for the official beta**; use the app's Edit Config. Community convention is labeled in section 3. |
 | sudo, Administrator, Full Disk Access, database deletion | Manual guidance only; deliberately **not performed**. No destructive cleanup command is offered or tested. |
 
-The [milestone 7 CI run](https://github.com/Abhisheksinha1506/MCP/actions/runs/40457357159)
-proved the prior pytest matrix and Debian/Fedora/Arch checks. The [milestone 8 candidate CI run](https://github.com/Abhisheksinha1506/MCP/actions/runs/40463478102)
+The [milestone 7 CI run](https://github.com/Abhisheksinha1506/dialtone-watcher/actions/runs/40457357159)
+proved the prior pytest matrix and Debian/Fedora/Arch checks. The [milestone 8 candidate CI run](https://github.com/Abhisheksinha1506/dialtone-watcher/actions/runs/40463478102)
 passed all **13 jobs**: six pytest jobs, six wheel/sdist clean-install jobs
 (macOS, Windows and Ubuntu on Python 3.11/3.12), and the Debian/Fedora/Arch
 container integration job. The final commit has the same code and tests; this
