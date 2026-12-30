@@ -4,29 +4,17 @@ Local, offline computer-activity inspection through a stdio MCP server.
 Python 3.11+ · macOS / Windows / Linux · version 0.1.0 · [MIT](LICENSE)
 
 
-![dialtone-watcher Architecture](docs/architecture.svg)
-
-<details>
-<summary>Technical Architecture &amp; Audit Flowchart (Mermaid)</summary>
-
 ```mermaid
-flowchart TB
-    subgraph Entry["1. Entry & Interface (Python/Shell)"]
-        UI["pyproject.toml, server.py"]
-    end
-    subgraph Core["2. Audited Code Modules"]
-        Logic["RequestError, output, clean, page"]
-    end
-    subgraph Data["3. State, Assets & Integrations"]
-        Store["SQLite"]
-        Audit["[AUDIT] All core CI/test/packaging checks present"]
-    end
-    UI -->|"Invokes / Events"| Logic
-    Logic -->|"Reads / Writes"| Store
-    Logic -.->|"Audit Finding"| Audit
+flowchart LR
+    Client["MCP client"] <-->|"stdio"| Server["MCP server<br/>server.py"]
+    Server --> Collect["Collector<br/>macOS, Linux or Windows"]
+    Collect --> Norm["Normalizer<br/>and redaction"]
+    Norm --> DB[("Local SQLite<br/>snapshots")]
+    DB --> Find["Findings"]
+    Rules["rules.yaml"] --> Find
+    Find --> Server
+    Know["knowledge.yaml"] -->|"explains a process"| Server
 ```
-
-</details>
 
 ## 1. What it is and is not
 
